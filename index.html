@@ -247,9 +247,11 @@
       transform: scale(0.98);
     }
 
-    .btn:disabled {
+    .btn:disabled,
+    .btn.disabled {
       opacity: 0.45;
       cursor: not-allowed;
+      pointer-events: none;
     }
 
     .btn-primary {
@@ -377,7 +379,39 @@
     }
 
     .hidden-input {
-      display: none;
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Live Camera View */
+    .camera-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-guide {
+      position: absolute;
+      inset: 8% 7%;
+      border: 2px dashed rgba(255, 255, 255, 0.55);
+      border-radius: 12px;
+      pointer-events: none;
     }
   </style>
 </head>
@@ -409,9 +443,12 @@
             <button id="btnCamera" class="btn btn-primary" disabled>
               📷 拍照掃描
             </button>
-            <button id="btnGallery" class="btn btn-secondary" disabled>
+            <label id="btnNativeCamera" for="inputCamera" class="btn btn-secondary disabled">
+              📱 系統相機拍照
+            </label>
+            <label id="btnGallery" for="inputGallery" class="btn btn-secondary disabled">
               🖼️ 從相簿選取
-            </button>
+            </label>
             <button id="btnGoList" class="btn btn-secondary" style="display: none;">
               📑 查看已掃描頁面 (<span id="homePagesCount">0</span>)
             </button>
@@ -419,6 +456,22 @@
         </div>
         <input id="inputCamera" class="hidden-input" type="file" accept="image/*" capture="environment" />
         <input id="inputGallery" class="hidden-input" type="file" accept="image/*" />
+      </section>
+
+      <!-- View 1.5: Live WebRTC Camera -->
+      <section id="viewCamera" class="view">
+        <div class="camera-stage">
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <div class="camera-guide"></div>
+        </div>
+        <div class="hint-bar">
+          請將文件置於框內並保持清晰，點擊「拍攝」擷取畫面
+        </div>
+        <div class="action-bar">
+          <button id="btnCameraCancel" class="btn btn-secondary">取消</button>
+          <button id="btnSwitchCamera" class="btn btn-secondary">切換鏡頭</button>
+          <button id="btnShutter" class="btn btn-primary">📸 拍攝</button>
+        </div>
       </section>
 
       <!-- View 2: Corner Adjustment -->
@@ -497,11 +550,17 @@
         pagesCountBadge: document.getElementById('pagesCountBadge'),
         homePagesCount: document.getElementById('homePagesCount'),
         btnCamera: document.getElementById('btnCamera'),
+        btnNativeCamera: document.getElementById('btnNativeCamera'),
         btnGallery: document.getElementById('btnGallery'),
         btnGoList: document.getElementById('btnGoList'),
         inputCamera: document.getElementById('inputCamera'),
         inputGallery: document.getElementById('inputGallery'),
         viewHome: document.getElementById('viewHome'),
+        viewCamera: document.getElementById('viewCamera'),
+        cameraVideo: document.getElementById('cameraVideo'),
+        btnCameraCancel: document.getElementById('btnCameraCancel'),
+        btnSwitchCamera: document.getElementById('btnSwitchCamera'),
+        btnShutter: document.getElementById('btnShutter'),
         viewCrop: document.getElementById('viewCrop'),
         viewPreview: document.getElementById('viewPreview'),
         viewList: document.getElementById('viewList'),
@@ -529,7 +588,9 @@
         draggingIndex: -1,
         currentFilter: 'enhance',
         warpedMat: null, // cv.Mat of perspective-warped original image (RGBA)
-        pages: [] // [{ id, dataUrl, width, height }]
+        pages: [], // [{ id, dataUrl, width, height }]
+        cameraStream: null,
+        facingMode: 'environment'
       }
 
       // --- OpenCV Initialization ---
@@ -540,7 +601,8 @@
         el.cvBadge.classList.add('ready')
         el.cvText.textContent = '引擎就緒'
         el.btnCamera.disabled = false
-        el.btnGallery.disabled = false
+        el.btnNativeCamera.classList.remove('disabled')
+        el.btnGallery.classList.remove('disabled')
       }
 
       window.addEventListener('opencv-ready', markOpenCvReady)
@@ -565,6 +627,7 @@
       function showView(name) {
         const views = {
           home: el.viewHome,
+          camera: el.viewCamera,
           crop: el.viewCrop,
           preview: el.viewPreview,
           list: el.viewList
@@ -1164,15 +1227,98 @@
         pdf.save(`scan_${timestamp}.pdf`)
       }
 
+      // --- Live Camera (WebRTC getUserMedia) ---
+      function stopCameraStream() {
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach(track => track.stop())
+          state.cameraStream = null
+        }
+        el.cameraVideo.srcObject = null
+      }
+
+      async function startLiveCamera(facingMode = state.facingMode) {
+        if (!window.isSecureContext) {
+          alert('瀏覽器要求在 HTTPS 安全連線下才能開啟即時鏡頭，將改用系統相機。')
+          el.inputCamera.click()
+          return
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          el.inputCamera.click()
+          return
+        }
+
+        stopCameraStream()
+        setLoading(true, '正在開啟相機鏡頭...')
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          })
+          state.cameraStream = stream
+          state.facingMode = facingMode
+          el.cameraVideo.srcObject = stream
+          await el.cameraVideo.play()
+          showView('camera')
+        } catch (err) {
+          console.warn('getUserMedia failed:', err)
+          stopCameraStream()
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            alert('無法存取鏡頭：相機權限被拒絕。\n請在瀏覽器網址列左側設定中允許「相機」權限，或改用「系統相機拍照」。')
+          } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            alert('找不到可用的相機裝置，請改用「從相簿選取」。')
+          } else {
+            alert(`無法開啟即時鏡頭（${err.name || '未知錯誤'}），將改用系統相機。`)
+            el.inputCamera.click()
+          }
+        } finally {
+          setLoading(false)
+        }
+      }
+
       // --- Event Listeners ---
       el.btnCamera.addEventListener('click', () => {
-        el.inputCamera.value = ''
-        el.inputCamera.click()
+        startLiveCamera('environment')
       })
 
-      el.btnGallery.addEventListener('click', () => {
+      el.btnCameraCancel.addEventListener('click', () => {
+        stopCameraStream()
+        showView('home')
+      })
+
+      el.btnSwitchCamera.addEventListener('click', () => {
+        const nextMode = state.facingMode === 'environment' ? 'user' : 'environment'
+        startLiveCamera(nextMode)
+      })
+
+      el.btnShutter.addEventListener('click', async () => {
+        const video = el.cameraVideo
+        if (!video.videoWidth || !video.videoHeight) return
+        setLoading(true, '擷取畫面並偵測邊角...')
+        try {
+          await nextFrame()
+          drawScaledToSource(video, video.videoWidth, video.videoHeight)
+          stopCameraStream()
+          state.corners = detectDocumentCorners()
+          showView('crop')
+          renderCropCanvas()
+        } catch (err) {
+          console.error(err)
+          alert('擷取畫面失敗，請重試')
+        } finally {
+          setLoading(false)
+        }
+      })
+
+      el.inputCamera.addEventListener('click', () => {
+        el.inputCamera.value = ''
+      })
+
+      el.inputGallery.addEventListener('click', () => {
         el.inputGallery.value = ''
-        el.inputGallery.click()
       })
 
       async function onFileSelected(e) {
@@ -1321,6 +1467,7 @@
       })
 
       window.addEventListener('beforeunload', () => {
+        stopCameraStream()
         releaseWarpedMat()
       })
     })()
