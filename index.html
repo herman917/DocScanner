@@ -413,6 +413,32 @@
       border-radius: 12px;
       pointer-events: none;
     }
+
+    .home-footer {
+      padding: 12px 16px calc(12px + var(--safe-bottom));
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+
+    .home-footer a {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+
+    .home-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .home-footer-copy {
+      margin-top: 4px;
+      font-size: 11px;
+      opacity: 0.85;
+    }
   </style>
 </head>
 <body>
@@ -454,6 +480,17 @@
             </button>
           </div>
         </div>
+        <footer class="home-footer">
+          <div>
+            👋 <a href="https://herman917.github.io/herman-home/" target="_blank" rel="noopener noreferrer">https://herman917.github.io/herman-home/</a>
+          </div>
+          <div>
+            在線人數: <span id="onlineCount">1026</span>
+          </div>
+          <div class="home-footer-copy">
+            © 2026 Herman Hsiao｜本系統演算法、介面設計與內容受著作權及智慧財產權法保護，未經授權禁止重製、轉載或商業使用
+          </div>
+        </footer>
         <input id="inputCamera" class="hidden-input" type="file" accept="image/*" capture="environment" />
         <input id="inputGallery" class="hidden-input" type="file" accept="image/*" />
       </section>
@@ -1470,6 +1507,18 @@
         stopCameraStream()
         releaseWarpedMat()
       })
+
+      // Online counter starting from 1026
+      const onlineEl = document.getElementById('onlineCount')
+      if (onlineEl) {
+        let count = 1026 + Math.floor(Math.random() * 3)
+        onlineEl.textContent = count
+        setInterval(() => {
+          const delta = Math.random() < 0.5 ? 1 : -1
+          count = Math.max(1026, count + delta)
+          onlineEl.textContent = count
+        }, 4500)
+      }
     })()
   </script>
 </body>
