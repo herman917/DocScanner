@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>行動文件掃描器</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.12);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans TC', sans-serif;
+      user-select: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+
+    .badge.ready {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Home / Capture View */
+    .home-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .hero-icon {
+      width: 76px;
+      height: 76px;
+      border-radius: 22px;
+      background: rgba(59, 130, 246, 0.15);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+    }
+
+    .home-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .home-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 320px;
+    }
+
+    .capture-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    /* Canvas Workspace */
+    .canvas-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: #020617;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+      border-radius: 6px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #cropCanvas {
+      touch-action: none;
+    }
+
+    .hint-bar {
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    /* Filter Tabs */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .filter-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn.active {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: var(--primary);
+      color: #93c5fd;
+    }
+
+    /* Bottom Action Bar */
+    .action-bar {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px calc(12px + var(--safe-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .btn {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #052e16;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+
+    /* Pages List View */
+    .pages-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      align-content: start;
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-thumb-wrap {
+      aspect-ratio: 3 / 4;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .page-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .page-num {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .page-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      gap: 6px;
+    }
+
+    .page-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 100;
+    }
+
+    .loading-overlay.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>文件掃描器</h1>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button id="headerPagesBtn" class="btn btn-secondary btn-sm" style="display: none;">
+          列表 (<span id="pagesCountBadge">0</span>)
+        </button>
+        <div id="cvStatusBadge" class="badge">
+          <span class="badge-dot"></span>
+          <span id="cvStatusText">載入引擎中...</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- View 1: Home / Capture -->
+      <section id="viewHome" class="view active">
+        <div class="home-body">
+          <div class="hero-icon">📄</div>
+          <h2 class="home-title">手機文件掃描</h2>
+          <p class="home-desc">
+            完全在瀏覽器本地運算，不經伺服器。支援自動邊緣偵測、手動四角微調、陰影消除與多頁 PDF 匯出。
+          </p>
+          <div class="capture-actions">
+            <button id="btnCamera" class="btn btn-primary" disabled>
+              📷 拍照掃描
+            </button>
+            <button id="btnGallery" class="btn btn-secondary" disabled>
+              🖼️ 從相簿選取
+            </button>
+            <button id="btnGoList" class="btn btn-secondary" style="display: none;">
+              📑 查看已掃描頁面 (<span id="homePagesCount">0</span>)
+            </button>
+          </div>
+        </div>
+        <input id="inputCamera" class="hidden-input" type="file" accept="image/*" capture="environment" />
+        <input id="inputGallery" class="hidden-input" type="file" accept="image/*" />
+      </section>
+
+      <!-- View 2: Corner Adjustment -->
+      <section id="viewCrop" class="view">
+        <div class="canvas-stage">
+          <canvas id="cropCanvas"></canvas>
+        </div>
+        <div class="hint-bar">
+          拖曳四個圓點調整文件邊角，點擊「校正」進行透視拉正
+        </div>
+        <div class="action-bar">
+          <button id="btnCropCancel" class="btn btn-secondary">重選</button>
+          <button id="btnResetCorners" class="btn btn-secondary">重設框選</button>
+          <button id="btnWarp" class="btn btn-primary">校正</button>
+        </div>
+      </section>
+
+      <!-- View 3: Filter & Result Preview -->
+      <section id="viewPreview" class="view">
+        <div class="canvas-stage">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+        <div class="filter-bar">
+          <button class="filter-btn" data-filter="original">原圖校正</button>
+          <button class="filter-btn active" data-filter="enhance">文件增強</button>
+          <button class="filter-btn" data-filter="bw">黑白掃描</button>
+        </div>
+        <div class="action-bar">
+          <button id="btnBackCrop" class="btn btn-secondary">調邊角</button>
+          <button id="btnDownloadSingleJpg" class="btn btn-secondary">存 JPG</button>
+          <button id="btnAddPage" class="btn btn-accent">加入列表</button>
+        </div>
+      </section>
+
+      <!-- View 4: Multi-page List & Export -->
+      <section id="viewList" class="view">
+        <div id="pagesGrid" class="pages-grid"></div>
+        <div class="action-bar">
+          <button id="btnAddMore" class="btn btn-secondary">+ 繼續掃描</button>
+          <button id="btnExportAllJpg" class="btn btn-secondary">全部 JPG</button>
+          <button id="btnExportPdf" class="btn btn-primary">合併 PDF</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Processing Overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-size: 14px; color: #e2e8f0;">處理中...</div>
+  </div>
+
+  <!-- OpenCV.js Pre-config -->
+  <script>
+    window.cvReady = false
+    window.Module = {
+      onRuntimeInitialized() {
+        window.dispatchEvent(new Event('opencv-ready'))
+      }
+    }
+  </script>
+  <script async src="https://docs.opencv.org/4.x/opencv.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    ;(() => {
+      const MAX_EDGE = 1800
+      const CORNER_HIT_RADIUS = 36
+      const CORNER_DRAW_RADIUS = 13
+
+      // DOM Elements
+      const el = {
+        cvBadge: document.getElementById('cvStatusBadge'),
+        cvText: document.getElementById('cvStatusText'),
+        headerPagesBtn: document.getElementById('headerPagesBtn'),
+        pagesCountBadge: document.getElementById('pagesCountBadge'),
+        homePagesCount: document.getElementById('homePagesCount'),
+        btnCamera: document.getElementById('btnCamera'),
+        btnGallery: document.getElementById('btnGallery'),
+        btnGoList: document.getElementById('btnGoList'),
+        inputCamera: document.getElementById('inputCamera'),
+        inputGallery: document.getElementById('inputGallery'),
+        viewHome: document.getElementById('viewHome'),
+        viewCrop: document.getElementById('viewCrop'),
+        viewPreview: document.getElementById('viewPreview'),
+        viewList: document.getElementById('viewList'),
+        cropCanvas: document.getElementById('cropCanvas'),
+        previewCanvas: document.getElementById('previewCanvas'),
+        btnCropCancel: document.getElementById('btnCropCancel'),
+        btnResetCorners: document.getElementById('btnResetCorners'),
+        btnWarp: document.getElementById('btnWarp'),
+        btnBackCrop: document.getElementById('btnBackCrop'),
+        btnDownloadSingleJpg: document.getElementById('btnDownloadSingleJpg'),
+        btnAddPage: document.getElementById('btnAddPage'),
+        pagesGrid: document.getElementById('pagesGrid'),
+        btnAddMore: document.getElementById('btnAddMore'),
+        btnExportAllJpg: document.getElementById('btnExportAllJpg'),
+        btnExportPdf: document.getElementById('btnExportPdf'),
+        loadingOverlay: document.getElementById('loadingOverlay'),
+        loadingText: document.getElementById('loadingText'),
+        filterBtns: Array.from(document.querySelectorAll('.filter-btn'))
+      }
+
+      // App State
+      const state = {
+        sourceCanvas: document.createElement('canvas'), // Scaled original image (<= 1800px)
+        corners: [], // [{x, y}, ...] in sourceCanvas pixel coordinates: TL, TR, BR, BL
+        draggingIndex: -1,
+        currentFilter: 'enhance',
+        warpedMat: null, // cv.Mat of perspective-warped original image (RGBA)
+        pages: [] // [{ id, dataUrl, width, height }]
+      }
+
+      // --- OpenCV Initialization ---
+      function markOpenCvReady() {
+        if (window.cvReady) return
+        if (typeof cv === 'undefined' || !cv.Mat) return
+        window.cvReady = true
+        el.cvBadge.classList.add('ready')
+        el.cvText.textContent = '引擎就緒'
+        el.btnCamera.disabled = false
+        el.btnGallery.disabled = false
+      }
+
+      window.addEventListener('opencv-ready', markOpenCvReady)
+
+      // Handle both Module.onRuntimeInitialized and Promise-based cv in newer 4.x builds
+      const cvPoll = setInterval(() => {
+        if (typeof cv !== 'undefined') {
+          if (cv instanceof Promise) {
+            clearInterval(cvPoll)
+            cv.then(resolved => {
+              window.cv = resolved
+              markOpenCvReady()
+            })
+          } else if (cv.Mat) {
+            clearInterval(cvPoll)
+            markOpenCvReady()
+          }
+        }
+      }, 150)
+
+      // --- View Navigation & Loading ---
+      function showView(name) {
+        const views = {
+          home: el.viewHome,
+          crop: el.viewCrop,
+          preview: el.viewPreview,
+          list: el.viewList
+        }
+        Object.values(views).forEach(v => v.classList.remove('active'))
+        views[name].classList.add('active')
+        updatePagesCounter()
+      }
+
+      function setLoading(active, text = '處理中...') {
+        el.loadingText.textContent = text
+        el.loadingOverlay.classList.toggle('active', active)
+      }
+
+      function nextFrame() {
+        return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 16)))
+      }
+
+      function updatePagesCounter() {
+        const count = state.pages.length
+        el.pagesCountBadge.textContent = count
+        el.homePagesCount.textContent = count
+        el.headerPagesBtn.style.display = count > 0 ? 'inline-flex' : 'none'
+        el.btnGoList.style.display = count > 0 ? 'inline-flex' : 'none'
+      }
+
+      // --- Image Loading & Resizing (Max 1800px, EXIF orientation safe) ---
+      async function loadFileToSourceCanvas(file) {
+        let bitmap = null
+        try {
+          if (typeof createImageBitmap === 'function') {
+            bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+          }
+        } catch {
+          bitmap = null
+        }
+
+        if (bitmap) {
+          drawScaledToSource(bitmap, bitmap.width, bitmap.height)
+          bitmap.close()
+          return
+        }
+
+        // Fallback via Image + ObjectURL
+        const url = URL.createObjectURL(file)
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const image = new Image()
+            image.onload = () => resolve(image)
+            image.onerror = reject
+            image.src = url
+          })
+          drawScaledToSource(img, img.naturalWidth, img.naturalHeight)
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }
+
+      function drawScaledToSource(drawable, origW, origH) {
+        const longEdge = Math.max(origW, origH)
+        const scale = longEdge > MAX_EDGE ? MAX_EDGE / longEdge : 1
+        const w = Math.max(1, Math.round(origW * scale))
+        const h = Math.max(1, Math.round(origH * scale))
+        state.sourceCanvas.width = w
+        state.sourceCanvas.height = h
+        const ctx = state.sourceCanvas.getContext('2d', { willReadFrequently: true })
+        ctx.clearRect(0, 0, w, h)
+        ctx.drawImage(drawable, 0, 0, w, h)
+      }
+
+      // --- Auto Document Corner Detection ---
+      function getDefaultInsetCorners(w, h) {
+        const mx = Math.round(w * 0.1)
+        const my = Math.round(h * 0.1)
+        return [
+          { x: mx, y: my },
+          { x: w - mx, y: my },
+          { x: w - mx, y: h - my },
+          { x: mx, y: h - my }
+        ]
+      }
+
+      function orderCorners(pts) {
+        // Order: Top-Left, Top-Right, Bottom-Right, Bottom-Left
+        const sumSorted = [...pts].sort((a, b) => a.x + a.y - (b.x + b.y))
+        const diffSorted = [...pts].sort((a, b) => a.y - a.x - (b.y - b.x))
+        return [
+          sumSorted[0], // TL: min(x+y)
+          diffSorted[0], // TR: min(y-x)
+          sumSorted[3], // BR: max(x+y)
+          diffSorted[3] // BL: max(y-x)
+        ]
+      }
+
+      function detectDocumentCorners() {
+        const w = state.sourceCanvas.width
+        const h = state.sourceCanvas.height
+        const imgArea = w * h
+
+        let src = null
+        let resized = null
+        let gray = null
+        let blurred = null
+        let edged = null
+        let dilated = null
+        let kernel = null
+        let contours = null
+        let hierarchy = null
+
+        try {
+          src = cv.imread(state.sourceCanvas)
+          // Downscale for fast contour detection
+          const detectMax = 500
+          const scale = Math.min(1, detectMax / Math.max(w, h))
+          const dw = Math.round(w * scale)
+          const dh = Math.round(h * scale)
+
+          resized = new cv.Mat()
+          cv.resize(src, resized, new cv.Size(dw, dh), 0, 0, cv.INTER_AREA)
+
+          gray = new cv.Mat()
+          cv.cvtColor(resized, gray, cv.COLOR_RGBA2GRAY)
+
+          blurred = new cv.Mat()
+          cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0)
+
+          edged = new cv.Mat()
+          cv.Canny(blurred, edged, 60, 180)
+
+          kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5))
+          dilated = new cv.Mat()
+          cv.dilate(edged, dilated, kernel)
+
+          contours = new cv.MatVector()
+          hierarchy = new cv.Mat()
+          cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE)
+
+          let bestArea = 0
+          let bestQuad = null
+          const minArea = (dw * dh) * 0.15
+
+          for (let i = 0; i < contours.size(); i++) {
+            const cnt = contours.get(i)
+            const area = cv.contourArea(cnt)
+            if (area < minArea || area <= bestArea) {
+              cnt.delete()
+              continue
+            }
+
+            const peri = cv.arcLength(cnt, true)
+            const approx = new cv.Mat()
+            cv.approxPolyDP(cnt, approx, 0.02 * peri, true)
+
+            if (approx.rows === 4 && cv.isContourConvex(approx)) {
+              const pts = []
+              for (let j = 0; j < 4; j++) {
+                pts.push({
+                  x: approx.intAt(j, 0) / scale,
+                  y: approx.intAt(j, 1) / scale
+                })
+              }
+              bestArea = area
+              bestQuad = orderCorners(pts)
+            }
+
+            approx.delete()
+            cnt.delete()
+          }
+
+          if (bestQuad) {
+            // Sanity check: ensure corners are within bounds
+            return bestQuad.map(p => ({
+              x: Math.max(0, Math.min(w, Math.round(p.x))),
+              y: Math.max(0, Math.min(h, Math.round(p.y)))
+            }))
+          }
+        } catch (err) {
+          console.warn('Auto-detect failed, using default corners:', err)
+        } finally {
+          src?.delete()
+          resized?.delete()
+          gray?.delete()
+          blurred?.delete()
+          edged?.delete()
+          dilated?.delete()
+          kernel?.delete()
+          contours?.delete()
+          hierarchy?.delete()
+        }
+
+        return getDefaultInsetCorners(w, h)
+      }
+
+      // --- Crop Canvas Rendering & Touch/Mouse Dragging ---
+      function renderCropCanvas() {
+        const canvas = el.cropCanvas
+        const src = state.sourceCanvas
+        if (canvas.width !== src.width || canvas.height !== src.height) {
+          canvas.width = src.width
+          canvas.height = src.height
+        }
+
+        const ctx = canvas.getContext('2d')
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(src, 0, 0)
+
+        const rect = canvas.getBoundingClientRect()
+        const displayScale = rect.width > 0 ? canvas.width / rect.width : 1
+        const pts = state.corners
+        if (pts.length !== 4) return
+
+        // Dim area outside the quadrilateral
+        ctx.save()
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.55)'
+        ctx.beginPath()
+        ctx.rect(0, 0, canvas.width, canvas.height)
+        ctx.moveTo(pts[0].x, pts[0].y)
+        ctx.lineTo(pts[3].x, pts[3].y)
+        ctx.lineTo(pts[2].x, pts[2].y)
+        ctx.lineTo(pts[1].x, pts[1].y)
+        ctx.closePath()
+        ctx.fill('evenodd')
+        ctx.restore()
+
+        // Quad outline
+        ctx.save()
+        ctx.strokeStyle = '#3b82f6'
+        ctx.lineWidth = Math.max(2, 3 * displayScale)
+        ctx.beginPath()
+        ctx.moveTo(pts[0].x, pts[0].y)
+        for (let i = 1; i < 4; i++) {
+          ctx.lineTo(pts[i].x, pts[i].y)
+        }
+        ctx.closePath()
+        ctx.stroke()
+        ctx.restore()
+
+        // Corner handles
+        const handleRadius = CORNER_DRAW_RADIUS * displayScale
+        pts.forEach((pt, idx) => {
+          const isActive = idx === state.draggingIndex
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(pt.x, pt.y, isActive ? handleRadius * 1.25 : handleRadius, 0, Math.PI * 2)
+          ctx.fillStyle = isActive ? '#10b981' : 'rgba(59, 130, 246, 0.9)'
+          ctx.fill()
+          ctx.lineWidth = Math.max(2, 3 * displayScale)
+          ctx.strokeStyle = '#ffffff'
+          ctx.stroke()
+          ctx.restore()
+        })
+
+        // Magnifier loupe while dragging
+        if (state.draggingIndex >= 0) {
+          drawMagnifierLoupe(ctx, pts[state.draggingIndex], displayScale)
+        }
+      }
+
+      function drawMagnifierLoupe(ctx, pt, displayScale) {
+        const loupeRadius = 52 * displayScale
+        const zoom = 2
+        const margin = 16 * displayScale
+        const placeRight = pt.x < el.cropCanvas.width / 2
+        const cx = placeRight
+          ? el.cropCanvas.width - loupeRadius - margin
+          : loupeRadius + margin
+        const cy = loupeRadius + margin
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(cx, cy, loupeRadius, 0, Math.PI * 2)
+        ctx.clip()
+
+        ctx.fillStyle = '#000'
+        ctx.fillRect(cx - loupeRadius, cy - loupeRadius, loupeRadius * 2, loupeRadius * 2)
+
+        const srcSize = (loupeRadius * 2) / zoom
+        ctx.drawImage(
+          state.sourceCanvas,
+          pt.x - srcSize / 2,
+          pt.y - srcSize / 2,
+          srcSize,
+          srcSize,
+          cx - loupeRadius,
+          cy - loupeRadius,
+          loupeRadius * 2,
+          loupeRadius * 2
+        )
+
+        // Crosshair
+        ctx.strokeStyle = '#10b981'
+        ctx.lineWidth = Math.max(1.5, 2 * displayScale)
+        ctx.beginPath()
+        ctx.moveTo(cx - 12 * displayScale, cy)
+        ctx.lineTo(cx + 12 * displayScale, cy)
+        ctx.moveTo(cx, cy - 12 * displayScale)
+        ctx.lineTo(cx, cy + 12 * displayScale)
+        ctx.stroke()
+        ctx.restore()
+
+        // Loupe border
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(cx, cy, loupeRadius, 0, Math.PI * 2)
+        ctx.lineWidth = Math.max(2, 3 * displayScale)
+        ctx.strokeStyle = '#ffffff'
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      function getCanvasPoint(clientX, clientY) {
+        const rect = el.cropCanvas.getBoundingClientRect()
+        const scaleX = el.cropCanvas.width / rect.width
+        const scaleY = el.cropCanvas.height / rect.height
+        return {
+          x: Math.max(0, Math.min(el.cropCanvas.width, (clientX - rect.left) * scaleX)),
+          y: Math.max(0, Math.min(el.cropCanvas.height, (clientY - rect.top) * scaleY)),
+          scaleX
+        }
+      }
+
+      function handleDragStart(clientX, clientY) {
+        const pt = getCanvasPoint(clientX, clientY)
+        const hitThreshold = CORNER_HIT_RADIUS * pt.scaleX
+        let bestIdx = -1
+        let bestDist = Infinity
+
+        state.corners.forEach((c, idx) => {
+          const dist = Math.hypot(c.x - pt.x, c.y - pt.y)
+          if (dist < hitThreshold && dist < bestDist) {
+            bestDist = dist
+            bestIdx = idx
+          }
+        })
+
+        if (bestIdx !== -1) {
+          state.draggingIndex = bestIdx
+          renderCropCanvas()
+        }
+      }
+
+      function handleDragMove(clientX, clientY) {
+        if (state.draggingIndex < 0) return
+        const pt = getCanvasPoint(clientX, clientY)
+        state.corners[state.draggingIndex] = {
+          x: Math.round(pt.x),
+          y: Math.round(pt.y)
+        }
+        renderCropCanvas()
+      }
+
+      function handleDragEnd() {
+        if (state.draggingIndex < 0) return
+        state.draggingIndex = -1
+        renderCropCanvas()
+      }
+
+      // Touch events
+      el.cropCanvas.addEventListener(
+        'touchstart',
+        e => {
+          if (e.touches.length > 0) {
+            e.preventDefault()
+            handleDragStart(e.touches[0].clientX, e.touches[0].clientY)
+          }
+        },
+        { passive: false }
+      )
+
+      el.cropCanvas.addEventListener(
+        'touchmove',
+        e => {
+          if (state.draggingIndex >= 0 && e.touches.length > 0) {
+            e.preventDefault()
+            handleDragMove(e.touches[0].clientX, e.touches[0].clientY)
+          }
+        },
+        { passive: false }
+      )
+
+      el.cropCanvas.addEventListener('touchend', handleDragEnd)
+      el.cropCanvas.addEventListener('touchcancel', handleDragEnd)
+
+      // Mouse events (desktop testing)
+      el.cropCanvas.addEventListener('mousedown', e => {
+        handleDragStart(e.clientX, e.clientY)
+      })
+      window.addEventListener('mousemove', e => {
+        if (state.draggingIndex >= 0) {
+          handleDragMove(e.clientX, e.clientY)
+        }
+      })
+      window.addEventListener('mouseup', handleDragEnd)
+
+      // --- Perspective Warp & Filters ---
+      function releaseWarpedMat() {
+        if (state.warpedMat) {
+          state.warpedMat.delete()
+          state.warpedMat = null
+        }
+      }
+
+      function performPerspectiveWarp() {
+        releaseWarpedMat()
+        const [tl, tr, br, bl] = orderCorners(state.corners)
+
+        const widthTop = Math.hypot(tr.x - tl.x, tr.y - tl.y)
+        const widthBottom = Math.hypot(br.x - bl.x, br.y - bl.y)
+        const targetW = Math.max(100, Math.round(Math.max(widthTop, widthBottom)))
+
+        const heightLeft = Math.hypot(bl.x - tl.x, bl.y - tl.y)
+        const heightRight = Math.hypot(br.x - tr.x, br.y - tr.y)
+        const targetH = Math.max(100, Math.round(Math.max(heightLeft, heightRight)))
+
+        let src = null
+        let srcTri = null
+        let dstTri = null
+        let M = null
+        let dst = null
+
+        try {
+          src = cv.imread(state.sourceCanvas)
+          srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            tl.x, tl.y,
+            tr.x, tr.y,
+            br.x, br.y,
+            bl.x, bl.y
+          ])
+          dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
+            0, 0,
+            targetW - 1, 0,
+            targetW - 1, targetH - 1,
+            0, targetH - 1
+          ])
+
+          M = cv.getPerspectiveTransform(srcTri, dstTri)
+          dst = new cv.Mat()
+          cv.warpPerspective(
+            src,
+            dst,
+            M,
+            new cv.Size(targetW, targetH),
+            cv.INTER_CUBIC,
+            cv.BORDER_REPLICATE
+          )
+          state.warpedMat = dst
+          dst = null // Ownership transferred to state.warpedMat
+        } finally {
+          src?.delete()
+          srcTri?.delete()
+          dstTri?.delete()
+          M?.delete()
+          dst?.delete()
+        }
+      }
+
+      function applyFilterAndRender() {
+        if (!state.warpedMat) return
+        const mode = state.currentFilter
+
+        if (mode === 'original') {
+          cv.imshow(el.previewCanvas, state.warpedMat)
+          return
+        }
+
+        let gray = null
+        let bg = null
+        let divided = null
+        let contrasted = null
+        let output = null
+
+        try {
+          gray = new cv.Mat()
+          cv.cvtColor(state.warpedMat, gray, cv.COLOR_RGBA2GRAY)
+
+          if (mode === 'enhance') {
+            // Estimate background illumination field using large-kernel Gaussian blur
+            const kSize = Math.max(31, (Math.round(Math.min(gray.rows, gray.cols) * 0.06) | 1))
+            bg = new cv.Mat()
+            cv.GaussianBlur(gray, bg, new cv.Size(kSize, kSize), 0)
+
+            // Normalize: (gray / bg) * 255 removes uneven shadows
+            divided = new cv.Mat()
+            cv.divide(gray, bg, divided, 255, cv.CV_8UC1)
+
+            // Boost contrast so paper becomes pure white while preserving text strokes
+            contrasted = new cv.Mat()
+            divided.convertTo(contrasted, -1, 1.35, -55)
+
+            output = new cv.Mat()
+            cv.cvtColor(contrasted, output, cv.COLOR_GRAY2RGBA)
+            cv.imshow(el.previewCanvas, output)
+          } else if (mode === 'bw') {
+            // Adaptive threshold for crisp black & white scan
+            const denoised = new cv.Mat()
+            const bw = new cv.Mat()
+            try {
+              cv.GaussianBlur(gray, denoised, new cv.Size(3, 3), 0)
+              const blockSize = Math.max(15, (Math.round(Math.min(gray.rows, gray.cols) * 0.025) | 1))
+              cv.adaptiveThreshold(
+                denoised,
+                bw,
+                255,
+                cv.ADAPTIVE_THRESH_GAUSSIAN_C,
+                cv.THRESH_BINARY,
+                blockSize,
+                12
+              )
+              output = new cv.Mat()
+              cv.cvtColor(bw, output, cv.COLOR_GRAY2RGBA)
+              cv.imshow(el.previewCanvas, output)
+            } finally {
+              denoised.delete()
+              bw.delete()
+            }
+          }
+        } finally {
+          gray?.delete()
+          bg?.delete()
+          divided?.delete()
+          contrasted?.delete()
+          output?.delete()
+        }
+      }
+
+      // --- Export Helpers ---
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+      }
+
+      function renderPagesGrid() {
+        el.pagesGrid.innerHTML = ''
+        state.pages.forEach((page, idx) => {
+          const card = document.createElement('div')
+          card.className = 'page-card'
+          card.innerHTML = `
+            <div class="page-thumb-wrap">
+              <img src="${page.dataUrl}" alt="第 ${idx + 1} 頁" />
+              <span class="page-num">第 ${idx + 1} 頁</span>
+            </div>
+            <div class="page-card-footer">
+              <span class="page-meta">${page.width} × ${page.height}</span>
+              <div style="display: flex; gap: 6px;">
+                <button class="btn btn-secondary btn-sm" data-action="jpg" data-idx="${idx}">JPG</button>
+                <button class="btn btn-danger btn-sm" data-action="del" data-idx="${idx}">刪除</button>
+              </div>
+            </div>
+          `
+          el.pagesGrid.appendChild(card)
+        })
+      }
+
+      function exportPagesToPdf() {
+        if (state.pages.length === 0) return
+        const { jsPDF } = window.jspdf
+        let pdf = null
+
+        state.pages.forEach((page, idx) => {
+          const isLandscape = page.width > page.height
+          const orientation = isLandscape ? 'landscape' : 'portrait'
+
+          if (idx === 0) {
+            pdf = new jsPDF({
+              orientation,
+              unit: 'mm',
+              format: 'a4'
+            })
+          } else {
+            pdf.addPage('a4', orientation)
+          }
+
+          const pageW = pdf.internal.pageSize.getWidth()
+          const pageH = pdf.internal.pageSize.getHeight()
+          const imgRatio = page.width / page.height
+          const pageRatio = pageW / pageH
+
+          let drawW = pageW
+          let drawH = pageH
+          if (imgRatio > pageRatio) {
+            drawH = pageW / imgRatio
+          } else {
+            drawW = pageH * imgRatio
+          }
+
+          const offsetX = (pageW - drawW) / 2
+          const offsetY = (pageH - drawH) / 2
+
+          pdf.addImage(page.dataUrl, 'JPEG', offsetX, offsetY, drawW, drawH, undefined, 'FAST')
+        })
+
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')
+        pdf.save(`scan_${timestamp}.pdf`)
+      }
+
+      // --- Event Listeners ---
+      el.btnCamera.addEventListener('click', () => {
+        el.inputCamera.value = ''
+        el.inputCamera.click()
+      })
+
+      el.btnGallery.addEventListener('click', () => {
+        el.inputGallery.value = ''
+        el.inputGallery.click()
+      })
+
+      async function onFileSelected(e) {
+        const file = e.target.files?.[0]
+        if (!file) return
+        setLoading(true, '載入圖片並偵測邊角...')
+        try {
+          await nextFrame()
+          await loadFileToSourceCanvas(file)
+          state.corners = detectDocumentCorners()
+          showView('crop')
+          renderCropCanvas()
+        } catch (err) {
+          console.error(err)
+          alert('圖片載入失敗，請重試')
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      el.inputCamera.addEventListener('change', onFileSelected)
+      el.inputGallery.addEventListener('change', onFileSelected)
+
+      el.btnCropCancel.addEventListener('click', () => {
+        showView('home')
+      })
+
+      el.btnResetCorners.addEventListener('click', () => {
+        state.corners = getDefaultInsetCorners(state.sourceCanvas.width, state.sourceCanvas.height)
+        renderCropCanvas()
+      })
+
+      el.btnWarp.addEventListener('click', async () => {
+        setLoading(true, '透視校正與增強處理...')
+        try {
+          await nextFrame()
+          performPerspectiveWarp()
+          showView('preview')
+          applyFilterAndRender()
+        } catch (err) {
+          console.error(err)
+          alert('校正失敗，請調整四個角點後再試')
+        } finally {
+          setLoading(false)
+        }
+      })
+
+      el.filterBtns.forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const mode = btn.dataset.filter
+          if (mode === state.currentFilter) return
+          state.currentFilter = mode
+          el.filterBtns.forEach(b => b.classList.toggle('active', b === btn))
+          setLoading(true, '套用濾鏡中...')
+          try {
+            await nextFrame()
+            applyFilterAndRender()
+          } finally {
+            setLoading(false)
+          }
+        })
+      })
+
+      el.btnBackCrop.addEventListener('click', () => {
+        releaseWarpedMat()
+        showView('crop')
+        renderCropCanvas()
+      })
+
+      el.btnDownloadSingleJpg.addEventListener('click', () => {
+        const dataUrl = el.previewCanvas.toDataURL('image/jpeg', 0.92)
+        const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')
+        triggerDownload(dataUrl, `scan_${ts}.jpg`)
+      })
+
+      el.btnAddPage.addEventListener('click', () => {
+        const dataUrl = el.previewCanvas.toDataURL('image/jpeg', 0.92)
+        state.pages.push({
+          id: Date.now(),
+          dataUrl,
+          width: el.previewCanvas.width,
+          height: el.previewCanvas.height
+        })
+        releaseWarpedMat()
+        renderPagesGrid()
+        showView('list')
+      })
+
+      el.headerPagesBtn.addEventListener('click', () => {
+        renderPagesGrid()
+        showView('list')
+      })
+
+      el.btnGoList.addEventListener('click', () => {
+        renderPagesGrid()
+        showView('list')
+      })
+
+      el.btnAddMore.addEventListener('click', () => {
+        showView('home')
+      })
+
+      el.pagesGrid.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]')
+        if (!btn) return
+        const idx = Number(btn.dataset.idx)
+        const action = btn.dataset.action
+        if (action === 'del') {
+          state.pages.splice(idx, 1)
+          renderPagesGrid()
+          updatePagesCounter()
+          if (state.pages.length === 0) {
+            showView('home')
+          }
+        } else if (action === 'jpg') {
+          const page = state.pages[idx]
+          triggerDownload(page.dataUrl, `scan_page_${idx + 1}.jpg`)
+        }
+      })
+
+      el.btnExportAllJpg.addEventListener('click', () => {
+        state.pages.forEach((page, idx) => {
+          setTimeout(() => {
+            triggerDownload(page.dataUrl, `scan_page_${idx + 1}.jpg`)
+          }, idx * 250)
+        })
+      })
+
+      el.btnExportPdf.addEventListener('click', async () => {
+        setLoading(true, '產生多頁 PDF 中...')
+        try {
+          await nextFrame()
+          exportPagesToPdf()
+        } catch (err) {
+          console.error(err)
+          alert('PDF 匯出失敗')
+        } finally {
+          setLoading(false)
+        }
+      })
+
+      window.addEventListener('resize', () => {
+        if (el.viewCrop.classList.contains('active')) {
+          renderCropCanvas()
+        }
+      })
+
+      window.addEventListener('beforeunload', () => {
+        releaseWarpedMat()
+      })
+    })()
+  </script>
+</body>
+</html>
